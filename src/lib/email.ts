@@ -11,6 +11,30 @@ async function sendEmail(message: EmailMessage) {
   return new Resend(apiKey ?? "placeholder").emails.send({ ...message, from } as Parameters<Resend["emails"]["send"]>[0])
 }
 
+// Envia um e-mail de teste e devolve o erro do Resend, se houver (os outros envios ignoram falhas).
+export async function sendTestEmail(to: string): Promise<{ error: string | null; from: string }> {
+  const apiKey = await getSetting("email.resendApiKey")
+  const from = (await getSetting("email.from")) ?? "Circo <noreply@circo.game>"
+  if (!apiKey) return { error: "Nenhuma chave do Resend configurada.", from }
+  try {
+    const { error } = await new Resend(apiKey).emails.send({
+      from,
+      to,
+      subject: "Teste de e-mail do Circo Game ✅",
+      html: `
+        <div style="background:#0d0d14;color:#f0eeee;font-family:sans-serif;padding:40px;max-width:500px;margin:0 auto;border-radius:12px;">
+          ${emailLogo}
+          <p>Tudo certo! Se você está lendo isto, o envio de e-mails do Circo Game está funcionando.</p>
+          <p style="color:#8888aa;font-size:12px;margin-top:32px;">Enviado pelo botão "Enviar e-mail de teste" em Admin → Configurações, com o remetente ${escapeHtml(from)}.</p>
+        </div>
+      `,
+    })
+    return { error: error ? error.message : null, from }
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Falha ao falar com o Resend", from }
+  }
+}
+
 const emailLogo = `
   <div style="margin-bottom:28px;">
     <span style="color:#c9a84c;font-size:30px;font-weight:700;letter-spacing:0.06em;font-family:Georgia,'Times New Roman',serif;">CIRCO</span>

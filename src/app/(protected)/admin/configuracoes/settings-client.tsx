@@ -77,6 +77,17 @@ export function SettingsClient({ settings, redirectUri, notice }: {
     save("youtube", { "youtube.clientId": clientId, ...(clientSecret ? { "youtube.clientSecret": clientSecret } : {}) }, setYtMsg)
   }
 
+  async function testEmail() {
+    setSaving("test-email")
+    setEmailMsg(null)
+    const res = await fetch("/api/admin/settings/test-email", { method: "POST" })
+    setSaving(null)
+    const data = await res.json().catch(() => ({}))
+    setEmailMsg(res.ok
+      ? { ok: true, text: `E-mail de teste enviado para ${data.to} (remetente: ${data.from}). Confira a caixa de entrada e o spam.` }
+      : { ok: false, text: data.error ?? "Não foi possível enviar o e-mail de teste" })
+  }
+
   function saveEmail(e: React.FormEvent) {
     e.preventDefault()
     save("email", { "email.from": emailFrom, ...(resendKey ? { "email.resendApiKey": resendKey } : {}) }, setEmailMsg)
@@ -147,7 +158,21 @@ export function SettingsClient({ settings, redirectUri, notice }: {
             <Input value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)} placeholder={settings["email.from"].source === "env" ? settings["email.from"].value ?? "" : "Circo Game <noreply@seudominio.com>"} />
           </Field>
           <Message msg={emailMsg} />
-          <Button type="submit" size="sm" loading={saving === "email"}>Salvar</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" loading={saving === "email"}>Salvar</Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              loading={saving === "test-email"}
+              disabled={settings["email.resendApiKey"].source === "none" || saving !== null}
+              title={settings["email.resendApiKey"].source === "none" ? "Salve uma chave do Resend primeiro" : "Envia um e-mail para você com a configuração salva"}
+              onClick={testEmail}
+            >
+              Enviar e-mail de teste
+            </Button>
+          </div>
+          <p className="text-[11px] text-[var(--muted)]">O teste usa a configuração já salva. Se mudou algo, salve antes de testar.</p>
         </form>
       </Card>
     </div>
