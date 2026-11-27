@@ -22,6 +22,8 @@ RESEND_API_KEY=re_...
 RESEND_FROM=Circo Game <noreply@seudomain.com>
 ```
 
+`RESEND_API_KEY` e `RESEND_FROM` também podem ser configurados pela tela **Admin → Configurações**; o que for salvo lá tem prioridade sobre a variável. A mesma tela conecta o canal do YouTube usado nos vídeos dos posts (passo a passo em [docs/configurar-youtube.md](docs/configurar-youtube.md)). Os segredos dessa tela são criptografados com o `NEXTAUTH_SECRET`: se ele mudar, salve-os de novo.
+
 ## 2. Banco de dados
 
 No Coolify, crie um serviço PostgreSQL e conecte ao mesmo projeto.

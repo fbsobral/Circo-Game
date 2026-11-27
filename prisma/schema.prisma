@@ -139,6 +139,7 @@ model Post {
   authorId  String
   content   String   @db.Text
   imageUrl  String?  @db.Text
+  videoId   String?
   createdAt DateTime @default(now())
 
   author   User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
@@ -236,4 +237,11 @@ model Season {
   createdAt DateTime @default(now())
 
   @@index([startDate])
+}
+
+// Configurações editáveis pelo admin (chaves de integrações etc.). Segredos ficam criptografados.
+model AppSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
 }

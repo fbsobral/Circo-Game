@@ -52,6 +52,18 @@ export default async function AdminPage() {
       </div>
 
       <Link
+        href="/admin/configuracoes"
+        className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 transition-colors hover:border-[var(--primary)]"
+        style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+      >
+        <div>
+          <div className="text-base font-semibold">Configurações</div>
+          <div className="text-xs text-[var(--muted)]">Canal do YouTube para vídeos nos posts e envio de e-mails</div>
+        </div>
+        <span className="text-sm text-[var(--primary)]">Abrir →</span>
+      </Link>
+
+      <Link
         href="/ranking/temporadas"
         className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 transition-colors hover:border-[var(--primary)]"
         style={{ background: "var(--surface)", border: "1px solid var(--border)" }}

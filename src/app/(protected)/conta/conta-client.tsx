@@ -5,6 +5,7 @@ import { signIn, signOut, useSession } from "next-auth/react"
 import { Avatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import Link from "next/link"
 
 async function compressImage(file: File): Promise<string> {
   return new Promise((resolve) => {
@@ -36,7 +37,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-export function ContaClient({ user, googleLinked }: { user: User; googleLinked: boolean }) {
+export function ContaClient({ user, googleLinked, isAdmin = false }: { user: User; googleLinked: boolean; isAdmin?: boolean }) {
   const { update } = useSession()
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -211,6 +212,15 @@ export function ContaClient({ user, googleLinked }: { user: User; googleLinked: 
               </Button>
             </form>
           </Section>
+
+          {isAdmin && (
+            <Section title="Administração">
+              <div className="flex flex-wrap gap-2">
+                <Link href="/admin"><Button size="sm" variant="outline">Painel Admin</Button></Link>
+                <Link href="/admin/configuracoes"><Button size="sm" variant="outline">Configurações</Button></Link>
+              </div>
+            </Section>
+          )}
 
           {/* Birthday */}
           <Section title="Aniversário">

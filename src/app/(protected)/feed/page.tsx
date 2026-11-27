@@ -3,6 +3,7 @@ import { db } from "@/lib/db"
 import { FeedClient } from "./feed-client"
 import { MiniRankingRow } from "./mini-ranking-row"
 import { BirthdayCard } from "./birthday-card"
+import { isYouTubeConnected } from "@/lib/youtube"
 import { extractMentionNames } from "@/lib/mentions"
 import { rankWithTies } from "@/lib/ranking"
 import { SCORE_RECORD_SELECT, scoreRecords } from "@/lib/scoring"
@@ -91,6 +92,7 @@ export default async function FeedPage() {
         currentUserId={userId}
         currentUserName={session!.user.name ?? ""}
         currentUserImage={session!.user.image ?? null}
+        videoEnabled={await isYouTubeConnected()}
       />
     </div>
   )

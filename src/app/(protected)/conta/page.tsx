@@ -21,6 +21,7 @@ export default async function ContaPage() {
     <ContaClient
       user={{ ...profile, hasPassword: !!password, birthDate: birthDate ? birthDate.toISOString().slice(0, 10) : "" }}
       googleLinked={googleLinked}
+      isAdmin={(session!.user as { role?: string }).role === "admin"}
     />
   )
 }

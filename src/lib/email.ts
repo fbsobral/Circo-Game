@@ -1,10 +1,15 @@
 import { Resend } from "resend"
 import { escapeHtml } from "./security"
+import { getSetting } from "./settings"
 
-function getResend() {
-  return new Resend(process.env.RESEND_API_KEY ?? "placeholder")
+type EmailMessage = Omit<Parameters<Resend["emails"]["send"]>[0], "from">
+
+// Chave e remetente vêm das Configurações do admin (ou das variáveis de ambiente).
+async function sendEmail(message: EmailMessage) {
+  const apiKey = await getSetting("email.resendApiKey")
+  const from = (await getSetting("email.from")) ?? "Circo <noreply@circo.game>"
+  return new Resend(apiKey ?? "placeholder").emails.send({ ...message, from } as Parameters<Resend["emails"]["send"]>[0])
 }
-const from = process.env.RESEND_FROM ?? "Circo <noreply@circo.game>"
 
 const emailLogo = `
   <div style="margin-bottom:28px;">
@@ -14,8 +19,7 @@ const emailLogo = `
 `
 
 export async function sendWelcomeEmail(email: string, name: string, loginUrl: string, tempPassword?: string) {
-  await getResend().emails.send({
-    from,
+  await sendEmail({
     to: email,
     subject: "Bem-vindo ao Circo Game 🎪",
     html: `
@@ -41,8 +45,7 @@ export async function sendWelcomeEmail(email: string, name: string, loginUrl: st
 }
 
 export async function sendPasswordResetEmail(email: string, name: string, resetUrl: string) {
-  await getResend().emails.send({
-    from,
+  await sendEmail({
     to: email,
     subject: "Recuperação de senha — Circo Game",
     html: `
@@ -79,8 +82,7 @@ export async function sendStarsNotificationEmail(
           ? "Continue se dedicando, você vai chegar lá! 💪"
           : "Que tal aparecer na próxima aula? Te esperamos! 🌱"
 
-  await getResend().emails.send({
-    from,
+  await sendEmail({
     to: email,
     subject: `${starEmoji} Suas estrelas da aula — Circo Game`,
     html: `
@@ -120,8 +122,7 @@ export async function sendCommentNotificationEmail(
   commentPreview: string,
   postUrl: string,
 ) {
-  await getResend().emails.send({
-    from,
+  await sendEmail({
     to: email,
     subject: `${commenterName} comentou no seu post — Circo Game`,
     html: `
@@ -149,8 +150,7 @@ export async function sendMentionEmail(
   postUrl: string,
   preview: string,
 ) {
-  await getResend().emails.send({
-    from,
+  await sendEmail({
     to: email,
     subject: `${authorName} marcou você no feed — Circo Game`,
     html: `
@@ -183,8 +183,7 @@ export async function sendClassReviewEmail(
 ) {
   const filled = "★".repeat(stars)
   const empty = "☆".repeat(3 - stars)
-  await getResend().emails.send({
-    from,
+  await sendEmail({
     to: email,
     subject: `${studentName} avaliou a aula ${classTitle} — Circo Game`,
     html: `
@@ -215,8 +214,7 @@ export async function sendThreadCommentEmail(
   commentPreview: string,
   url: string,
 ) {
-  await getResend().emails.send({
-    from,
+  await sendEmail({
     to: email,
     subject: `${commenterName} fez um novo comentário — Circo Game`,
     html: `

@@ -9,7 +9,10 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.googleusercontent.com",
   "font-src 'self' data:",
-  `connect-src 'self'${isProd ? "" : " ws: wss:"}`,
+  // Vídeos dos posts: o navegador envia o arquivo direto para o YouTube.
+  `connect-src 'self' https://www.googleapis.com${isProd ? "" : " ws: wss:"}`,
+  // Player do YouTube nos posts.
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",

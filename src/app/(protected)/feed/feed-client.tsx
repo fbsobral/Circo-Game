@@ -25,6 +25,7 @@ interface Post {
   id: string
   content: string
   imageUrl: string | null
+  videoId?: string | null
   createdAt: string
   author: Author
   likes: LikeWithUser[]
@@ -566,6 +567,22 @@ function PostCard({ post, currentUserId, onDelete, onEdit }: {
         )}
       </div>
 
+      {/* Video (YouTube, sem cookies de rastreamento) */}
+      {!editing && post.videoId && (
+        <div className="px-4 pb-3">
+          <div className="relative w-full overflow-hidden rounded-xl" style={{ aspectRatio: "16 / 9", border: "1px solid var(--border)", background: "#000" }}>
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${post.videoId}?rel=0&playsinline=1`}
+              title="Vídeo do post"
+              loading="lazy"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowFullScreen
+              className="absolute inset-0 w-full h-full"
+            />
+          </div>
+        </div>
+      )}
+
       {/* Images */}
       {!editing && images.length > 0 && (
         <div className="px-4 pb-3">
@@ -771,8 +788,40 @@ function PostCard({ post, currentUserId, onDelete, onEdit }: {
   )
 }
 
-function CreatePost({ currentUserName, currentUserImage, onPost }: { currentUserName: string; currentUserImage: string | null; onPost: (post: Post) => void }) {
+// Envia o vídeo direto do aparelho para o canal do Circo no YouTube e devolve o id do vídeo.
+async function uploadToYouTube(file: File, onProgress: (pct: number) => void): Promise<string> {
+  const res = await fetch("/api/videos/upload-session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ size: file.size, mimeType: file.type || "video/mp4" }),
+  }).catch(() => null)
+  const data = await res?.json().catch(() => ({}))
+  if (!res?.ok || !data?.uploadUrl) throw new Error(data?.error ?? "Não foi possível preparar o envio")
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open("PUT", data.uploadUrl)
+    xhr.setRequestHeader("Content-Type", file.type || "video/mp4")
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)) }
+    xhr.onload = () => {
+      const video = (() => { try { return JSON.parse(xhr.responseText) } catch { return null } })()
+      if (xhr.status >= 200 && xhr.status < 300 && video?.id) resolve(video.id)
+      else reject(new Error(video?.error?.message ?? "O YouTube recusou o vídeo"))
+    }
+    xhr.onerror = () => reject(new Error("Falha de conexão durante o envio"))
+    xhr.send(file)
+  })
+}
+
+function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }: { currentUserName: string; currentUserImage: string | null; onPost: (post: Post) => void; videoEnabled: boolean }) {
   const [content, setContent] = useState("")
+  const [showVideo, setShowVideo] = useState(false)
+  const [videoLink, setVideoLink] = useState("")
+  const [videoId, setVideoId] = useState<string | null>(null)
+  const [videoName, setVideoName] = useState("")
+  const [uploadPct, setUploadPct] = useState<number | null>(null)
+  const [videoError, setVideoError] = useState("")
+  const videoRef = useRef<HTMLInputElement>(null)
   const [previews, setPreviews] = useState<string[]>([])
   const [images, setImages] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
@@ -792,6 +841,35 @@ function CreatePost({ currentUserName, currentUserImage, onPost }: { currentUser
     setImages((imgs) => [...imgs, ...compressed])
   }
 
+  async function handleVideoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    setVideoError("")
+    setVideoId(null)
+    setVideoLink("")
+    setVideoName(file.name)
+    setUploadPct(0)
+    try {
+      setVideoId(await uploadToYouTube(file, setUploadPct))
+    } catch (err) {
+      setVideoError(err instanceof Error ? err.message : "Falha ao enviar o vídeo")
+      setVideoName("")
+    }
+    setUploadPct(null)
+  }
+
+  function clearVideo() {
+    setVideoId(null)
+    setVideoName("")
+    setVideoLink("")
+    setVideoError("")
+    setShowVideo(false)
+  }
+
+  const uploading = uploadPct !== null
+  const hasVideo = !!videoId || !!videoLink.trim()
+
   function removeImage(i: number) {
     setPreviews((p) => p.filter((_, idx) => idx !== i))
     setImages((imgs) => imgs.filter((_, idx) => idx !== i))
@@ -799,16 +877,25 @@ function CreatePost({ currentUserName, currentUserImage, onPost }: { currentUser
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!content.trim()) return
+    if ((!content.trim() && !hasVideo) || uploading) return
     setLoading(true)
     const res = await fetch("/api/posts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content, imageUrl: images.length ? images.join("|||") : null }),
+      body: JSON.stringify({
+        content,
+        imageUrl: images.length ? images.join("|||") : null,
+        ...(videoId ? { videoId } : videoLink.trim() ? { videoUrl: videoLink.trim() } : {}),
+      }),
     })
     setLoading(false)
-    if (!res.ok) return
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      if (hasVideo) setVideoError(data.error ?? "Não foi possível publicar")
+      return
+    }
     const post = await res.json()
+    clearVideo()
     onPost(post)
     setContent("")
     setPreviews([])
@@ -821,7 +908,7 @@ function CreatePost({ currentUserName, currentUserImage, onPost }: { currentUser
     <div className="rounded-2xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
       <div className="flex gap-3">
         <Avatar name={currentUserName} image={currentUserImage} size="sm" />
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="relative">
             {/* Textarea: text is invisible; caret and placeholder remain visible */}
             <textarea
@@ -862,6 +949,46 @@ function CreatePost({ currentUserName, currentUserImage, onPost }: { currentUser
             </div>
           )}
 
+          {(showVideo || hasVideo || uploading || videoError) && (
+            <div className="mt-2 space-y-2 rounded-xl p-3" style={{ background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+              {uploading ? (
+                <div className="space-y-1">
+                  <div className="flex gap-2 text-xs text-[var(--muted)]">
+                    <span className="truncate">Enviando {videoName} para o YouTube…</span>
+                    <span className="flex-shrink-0 font-medium" style={{ color: "var(--primary)" }}>{uploadPct}%</span>
+                  </div>
+                  <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--border)" }}>
+                    <div className="h-full transition-all" style={{ width: `${uploadPct}%`, background: "var(--primary)" }} />
+                  </div>
+                </div>
+              ) : videoId ? (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate">🎬 {videoName} enviado. O YouTube pode levar alguns minutos processando.</span>
+                  <button type="button" onClick={clearVideo} className="text-[var(--muted)] hover:text-[var(--text)]">Remover</button>
+                </div>
+              ) : (
+                <>
+                  {videoEnabled && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => videoRef.current?.click()}>
+                      Escolher vídeo do aparelho
+                    </Button>
+                  )}
+                  <input
+                    value={videoLink}
+                    onChange={(e) => { setVideoLink(e.target.value); setVideoError("") }}
+                    placeholder={videoEnabled ? "ou cole um link do YouTube" : "Cole um link do YouTube"}
+                    className="w-full rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 py-2 text-[16px] sm:text-sm focus:outline-none focus:border-[var(--primary)]"
+                  />
+                  <div className="flex justify-end">
+                    <button type="button" onClick={clearVideo} className="text-xs text-[var(--muted)] hover:text-[var(--text)]">Cancelar</button>
+                  </div>
+                </>
+              )}
+              {videoError && <p className="text-xs" style={{ color: "var(--danger, #e05c7a)" }}>{videoError}</p>}
+            </div>
+          )}
+          <input ref={videoRef} type="file" accept="video/*" onChange={handleVideoChange} className="hidden" />
+
           {expanded && (
             <div className="mt-3 pt-3 border-t border-[var(--border)]">
               <div className="relative flex items-center justify-between">
@@ -887,9 +1014,17 @@ function CreatePost({ currentUserName, currentUserImage, onPost }: { currentUser
                     <IconImage />
                     Fotos
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowVideo(true)}
+                    className="flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--primary)] transition-colors"
+                  >
+                    <span aria-hidden>🎬</span>
+                    Vídeo
+                  </button>
                   <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
                 </div>
-                <Button size="sm" loading={loading} disabled={!content.trim()} onClick={handleSubmit}>Publicar</Button>
+                <Button size="sm" loading={loading} disabled={(!content.trim() && !hasVideo) || uploading} onClick={handleSubmit}>Publicar</Button>
               </div>
             </div>
           )}
@@ -906,9 +1041,10 @@ interface FeedClientProps {
   currentUserName: string
   currentUserImage: string | null
   singlePost?: boolean
+  videoEnabled?: boolean
 }
 
-export function FeedClient({ initialPosts, nextCursor: initCursor, currentUserId, currentUserName, currentUserImage, singlePost = false }: FeedClientProps) {
+export function FeedClient({ initialPosts, nextCursor: initCursor, currentUserId, currentUserName, currentUserImage, singlePost = false, videoEnabled = false }: FeedClientProps) {
   const router = useRouter()
   const [posts, setPosts] = useState<Post[]>(initialPosts)
 
@@ -944,7 +1080,7 @@ export function FeedClient({ initialPosts, nextCursor: initCursor, currentUserId
 
   return (
     <div className="space-y-3">
-      {!singlePost && <CreatePost currentUserName={currentUserName} currentUserImage={currentUserImage} onPost={prependPost} />}
+      {!singlePost && <CreatePost currentUserName={currentUserName} currentUserImage={currentUserImage} onPost={prependPost} videoEnabled={videoEnabled} />}
 
       {posts.length === 0 && (
         <div className="py-16 text-center">
