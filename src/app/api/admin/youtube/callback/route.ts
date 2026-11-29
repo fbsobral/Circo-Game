@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { connectYouTube } from "@/lib/youtube"
+import { connectYouTube, publicOrigin } from "@/lib/youtube"
 
 // Volta da tela de autorização do Google.
 export async function GET(req: NextRequest) {
   const session = await auth()
-  if ((session?.user as { role?: string })?.role !== "admin") return NextResponse.redirect(new URL("/feed", req.url))
+  if ((session?.user as { role?: string })?.role !== "admin") return NextResponse.redirect(new URL("/feed", publicOrigin(req.nextUrl.origin)))
 
   const back = (status: string, message?: string) => {
-    const url = new URL("/admin/configuracoes", req.url)
+    const url = new URL("/admin/configuracoes", publicOrigin(req.nextUrl.origin))
     url.searchParams.set("youtube", status)
     if (message) url.searchParams.set("msg", message.slice(0, 200))
     const res = NextResponse.redirect(url)

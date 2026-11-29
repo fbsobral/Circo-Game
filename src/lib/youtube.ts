@@ -6,29 +6,7 @@ const SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
 ]
 
-const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
-
-export function isYouTubeId(value: unknown): value is string {
-  return typeof value === "string" && VIDEO_ID.test(value)
-}
-
-// Aceita links youtu.be, watch?v=, /shorts/, /embed/ e /live/ e devolve o id do vídeo.
-export function parseYouTubeUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null
-  let url: URL
-  try {
-    url = new URL(value.trim())
-  } catch {
-    return null
-  }
-  const host = url.hostname.replace(/^(www|m|music)\./, "")
-  let id: string | null = null
-  if (host === "youtu.be") id = url.pathname.slice(1).split("/")[0]
-  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
-    id = url.searchParams.get("v") ?? url.pathname.match(/^\/(?:shorts|embed|live)\/([^/?#]+)/)?.[1] ?? null
-  }
-  return isYouTubeId(id) ? id : null
-}
+export { isYouTubeId, parseYouTubeUrl, findYouTubeId } from "./youtube-url"
 
 // Endereço público do app (atrás do proxy de produção, o da requisição pode ser o interno).
 export function publicOrigin(requestOrigin: string) {

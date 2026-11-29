@@ -4,7 +4,7 @@ import { isSafeImageList } from "@/lib/security"
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit"
 import { db } from "@/lib/db"
 import { notifyMentions, extractMentionNames } from "@/lib/mentions"
-import { isYouTubeId, parseYouTubeUrl } from "@/lib/youtube"
+import { findYouTubeId, isYouTubeId, parseYouTubeUrl } from "@/lib/youtube-url"
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -51,10 +51,14 @@ export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
 
-  const { content: rawContent, imageUrl, videoId: rawVideoId, videoUrl } = await req.json()
+  const { content: rawContent, imageUrl, videoId: rawVideoId, videoUrl, detectLink } = await req.json()
   const content = typeof rawContent === "string" ? rawContent : ""
-  // Vídeo enviado pelo app (id) ou link do YouTube colado no post.
-  const videoId = isYouTubeId(rawVideoId) ? rawVideoId : videoUrl ? parseYouTubeUrl(videoUrl) : null
+  // Vídeo enviado pelo app (id), link informado ou o primeiro link do YouTube colado no texto.
+  const videoId = isYouTubeId(rawVideoId)
+    ? rawVideoId
+    : videoUrl
+      ? parseYouTubeUrl(videoUrl)
+      : detectLink === false ? null : findYouTubeId(content)
   if (videoUrl && !videoId) return NextResponse.json({ error: "Link do YouTube inválido" }, { status: 400 })
   if (!content.trim() && !videoId) return NextResponse.json({ error: "Conteúdo obrigatório" }, { status: 400 })
   if (content.length > 2000) return NextResponse.json({ error: "Máximo 2000 caracteres" }, { status: 400 })

@@ -7,7 +7,7 @@ const csp = [
   // Next.js injects inline bootstrap scripts; 'unsafe-eval' is only needed by the dev server.
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.googleusercontent.com",
+  "img-src 'self' data: blob: https://*.googleusercontent.com https://i.ytimg.com",
   "font-src 'self' data:",
   // Vídeos dos posts: o navegador envia o arquivo direto para o YouTube.
   `connect-src 'self' https://www.googleapis.com${isProd ? "" : " ws: wss:"}`,

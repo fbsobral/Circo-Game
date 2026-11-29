@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { compressImage, CommentImageButton, CommentImagePreview, CommentPhoto } from "@/components/comment-image"
 import { highlightMentions, MentionInput, MentionDropdown, useMentionUsers, useMentionAutocomplete } from "@/components/mention-autocomplete"
+import { findYouTubeId } from "@/lib/youtube-url"
 
 interface Author { id: string; name: string | null; image: string | null }
 
@@ -72,6 +73,14 @@ function IconImage() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+    </svg>
+  )
+}
+
+function IconVideo() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>
     </svg>
   )
 }
@@ -815,8 +824,7 @@ async function uploadToYouTube(file: File, onProgress: (pct: number) => void): P
 
 function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }: { currentUserName: string; currentUserImage: string | null; onPost: (post: Post) => void; videoEnabled: boolean }) {
   const [content, setContent] = useState("")
-  const [showVideo, setShowVideo] = useState(false)
-  const [videoLink, setVideoLink] = useState("")
+  const [dismissedLinkId, setDismissedLinkId] = useState<string | null>(null)
   const [videoId, setVideoId] = useState<string | null>(null)
   const [videoName, setVideoName] = useState("")
   const [uploadPct, setUploadPct] = useState<number | null>(null)
@@ -847,7 +855,6 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
     if (!file) return
     setVideoError("")
     setVideoId(null)
-    setVideoLink("")
     setVideoName(file.name)
     setUploadPct(0)
     try {
@@ -862,13 +869,14 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
   function clearVideo() {
     setVideoId(null)
     setVideoName("")
-    setVideoLink("")
     setVideoError("")
-    setShowVideo(false)
   }
 
   const uploading = uploadPct !== null
-  const hasVideo = !!videoId || !!videoLink.trim()
+  // Link do YouTube colado no texto vira o vídeo do post (a não ser que a pessoa remova).
+  const detectedLinkId = videoId || uploading ? null : findYouTubeId(content)
+  const linkId = detectedLinkId && detectedLinkId !== dismissedLinkId ? detectedLinkId : null
+  const hasVideo = !!videoId || !!linkId
 
   function removeImage(i: number) {
     setPreviews((p) => p.filter((_, idx) => idx !== i))
@@ -885,7 +893,7 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
       body: JSON.stringify({
         content,
         imageUrl: images.length ? images.join("|||") : null,
-        ...(videoId ? { videoId } : videoLink.trim() ? { videoUrl: videoLink.trim() } : {}),
+        ...(videoId ? { videoId } : linkId ? { videoUrl: `https://youtu.be/${linkId}` } : { detectLink: false }),
       }),
     })
     setLoading(false)
@@ -896,6 +904,7 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
     }
     const post = await res.json()
     clearVideo()
+    setDismissedLinkId(null)
     onPost(post)
     setContent("")
     setPreviews([])
@@ -934,8 +943,32 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
             <MentionDropdown mention={mention} />
           </div>
 
-          {previews.length > 0 && (
+          {(previews.length > 0 || hasVideo || uploading) && (
             <div className="flex flex-wrap gap-2 mt-2">
+              {(uploading || videoId) && (
+                <div className="relative h-20 w-32 overflow-hidden rounded-xl" style={{ background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center" style={{ color: uploading ? "var(--muted)" : "var(--text)" }}>
+                    <IconVideo />
+                    <span className="w-full truncate text-[10px]">{uploading ? `Enviando… ${uploadPct}%` : "Vídeo pronto"}</span>
+                  </div>
+                  {uploading && (
+                    <div className="absolute inset-x-0 bottom-0 h-1" style={{ background: "var(--border)" }}>
+                      <div className="h-full transition-all" style={{ width: `${uploadPct}%`, background: "var(--primary)" }} />
+                    </div>
+                  )}
+                  {!uploading && (
+                    <button type="button" onClick={clearVideo} aria-label="Remover vídeo" className="absolute right-1 top-1 w-5 h-5 rounded-full text-[10px] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.7)", color: "#fff" }}>×</button>
+                  )}
+                </div>
+              )}
+              {linkId && (
+                <div role="img" aria-label="Vídeo do YouTube anexado" className="relative h-20 w-32 overflow-hidden rounded-xl" style={{ border: "1px solid var(--border)", background: "#000" }}>
+                  <img src={`https://i.ytimg.com/vi/${linkId}/mqdefault.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
+                  <span className="absolute inset-0 flex items-center justify-center text-white"><IconVideo /></span>
+                  <span className="absolute inset-x-0 bottom-0 px-2 py-0.5 text-[10px] text-white" style={{ background: "linear-gradient(transparent, rgba(0,0,0,0.75))" }}>YouTube</span>
+                  <button type="button" onClick={() => setDismissedLinkId(linkId)} aria-label="Não anexar o vídeo" className="absolute right-1 top-1 w-5 h-5 rounded-full text-[10px] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.7)", color: "#fff" }}>×</button>
+                </div>
+              )}
               {previews.map((src, i) => (
                 <div key={i} className="relative">
                   <img src={src} alt="" className="h-20 w-20 rounded-xl object-cover" style={{ border: "1px solid var(--border)" }} />
@@ -948,45 +981,7 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
               ))}
             </div>
           )}
-
-          {(showVideo || hasVideo || uploading || videoError) && (
-            <div className="mt-2 space-y-2 rounded-xl p-3" style={{ background: "var(--surface-2)", border: "1px solid var(--border)" }}>
-              {uploading ? (
-                <div className="space-y-1">
-                  <div className="flex gap-2 text-xs text-[var(--muted)]">
-                    <span className="truncate">Enviando {videoName} para o YouTube…</span>
-                    <span className="flex-shrink-0 font-medium" style={{ color: "var(--primary)" }}>{uploadPct}%</span>
-                  </div>
-                  <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--border)" }}>
-                    <div className="h-full transition-all" style={{ width: `${uploadPct}%`, background: "var(--primary)" }} />
-                  </div>
-                </div>
-              ) : videoId ? (
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate">🎬 {videoName} enviado. O YouTube pode levar alguns minutos processando.</span>
-                  <button type="button" onClick={clearVideo} className="text-[var(--muted)] hover:text-[var(--text)]">Remover</button>
-                </div>
-              ) : (
-                <>
-                  {videoEnabled && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => videoRef.current?.click()}>
-                      Escolher vídeo do aparelho
-                    </Button>
-                  )}
-                  <input
-                    value={videoLink}
-                    onChange={(e) => { setVideoLink(e.target.value); setVideoError("") }}
-                    placeholder={videoEnabled ? "ou cole um link do YouTube" : "Cole um link do YouTube"}
-                    className="w-full rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 py-2 text-[16px] sm:text-sm focus:outline-none focus:border-[var(--primary)]"
-                  />
-                  <div className="flex justify-end">
-                    <button type="button" onClick={clearVideo} className="text-xs text-[var(--muted)] hover:text-[var(--text)]">Cancelar</button>
-                  </div>
-                </>
-              )}
-              {videoError && <p className="text-xs" style={{ color: "var(--danger, #e05c7a)" }}>{videoError}</p>}
-            </div>
-          )}
+          {videoError && <p className="mt-2 text-xs" style={{ color: "var(--danger, #e05c7a)" }}>{videoError}</p>}
           <input ref={videoRef} type="file" accept="video/*" onChange={handleVideoChange} className="hidden" />
 
           {expanded && (
@@ -1014,14 +1009,17 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
                     <IconImage />
                     Fotos
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowVideo(true)}
-                    className="flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--primary)] transition-colors"
-                  >
-                    <span aria-hidden>🎬</span>
-                    Vídeo
-                  </button>
+                  {videoEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => videoRef.current?.click()}
+                      disabled={uploading}
+                      className="flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-[var(--primary)] transition-colors disabled:opacity-50"
+                    >
+                      <IconVideo />
+                      Vídeo
+                    </button>
+                  )}
                   <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
                 </div>
                 <Button size="sm" loading={loading} disabled={(!content.trim() && !hasVideo) || uploading} onClick={handleSubmit}>Publicar</Button>
