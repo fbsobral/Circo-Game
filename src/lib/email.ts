@@ -257,3 +257,24 @@ export async function sendThreadCommentEmail(
     `,
   })
 }
+
+export async function sendNewsEmail(email: string, name: string, title: string, summary: string, url: string) {
+  await sendEmail({
+    to: email,
+    subject: `✨ Novidade no Circo Game: ${title}`,
+    html: `
+      <div style="background:#0d0d14;color:#f0eeee;font-family:sans-serif;padding:40px;max-width:500px;margin:0 auto;border-radius:12px;">
+        ${emailLogo}
+        <p style="color:#c9a84c;font-size:12px;letter-spacing:0.2em;text-transform:uppercase;margin:0 0 8px;">Novidade</p>
+        <h2 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;color:#f0eeee;">${escapeHtml(title)}</h2>
+        <p>Olá${name ? `, <strong>${escapeHtml(name.split(" ")[0])}</strong>` : ""}!</p>
+        <p style="line-height:1.6;">${escapeHtml(summary)}</p>
+        <a href="${escapeHtml(url)}" style="display:inline-block;background:#c9a84c;color:#0d0d14;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700;margin:16px 0 24px;">
+          Ver a novidade
+        </a>
+        <p style="color:#8888aa;font-size:12px;margin-top:32px;">Você recebeu este e-mail porque faz parte da turma no Circo Game.</p>
+      </div>
+    `,
+  })
+}
+

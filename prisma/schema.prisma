@@ -40,6 +40,8 @@ model User {
   classComments     ClassComment[]
   classReviews      ClassReview[]
   classCommentLikes ClassCommentLike[]
+  announcements     Announcement[]
+  announcementViews AnnouncementView[]
 }
 
 model Account {
@@ -246,4 +248,33 @@ model AppSetting {
   key       String   @id
   value     String   @db.Text
   updatedAt DateTime @updatedAt
+}
+
+// Novidades do app: publicadas pelo admin, avisam todo mundo e podem ter slides de onboarding.
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  summary     String    @db.Text
+  // Slides do popup: [{ icon, title, body }]. Vazio = sem popup.
+  slides      Json      @default("[]")
+  publishedAt DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  createdBy User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  views     AnnouncementView[]
+
+  @@index([publishedAt])
+}
+
+// Quem já fechou o popup de uma novidade (para não mostrar de novo).
+model AnnouncementView {
+  userId         String
+  announcementId String
+  seenAt         DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@id([userId, announcementId])
 }

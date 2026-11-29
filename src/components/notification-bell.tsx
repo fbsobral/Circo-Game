@@ -29,6 +29,7 @@ function typeIcon(type: string) {
   if (type === "comment") return "💬"
   if (type === "review") return "📝"
   if (type === "birthday") return "🎂"
+  if (type === "news") return "✨"
   return "@"
 }
 

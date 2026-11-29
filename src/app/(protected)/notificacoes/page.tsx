@@ -14,6 +14,7 @@ function typeIcon(type: string) {
   if (type === "comment") return { icon: "💬", bg: "rgba(100,160,220,0.15)", color: "#60a5fa" }
   if (type === "review") return { icon: "📝", bg: "rgba(201,168,76,0.15)", color: "var(--star-active)" }
   if (type === "birthday") return { icon: "🎂", bg: "rgba(224,92,122,0.15)", color: "#f472b6" }
+  if (type === "news") return { icon: "✨", bg: "rgba(201,168,76,0.15)", color: "var(--primary)" }
   return { icon: "@", bg: "rgba(100,160,220,0.15)", color: "#60a5fa" }
 }
 

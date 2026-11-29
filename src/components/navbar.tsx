@@ -128,7 +128,11 @@ export function Navbar({ role, name }: NavbarProps) {
     ...(isProfOrAdmin ? [{ href: "/usuarios", label: "Usuários", icon: <IconUsers /> }] : []),
   ]
   // No celular a barra de baixo já está cheia; lá o admin chega pelo menu Conta.
-  const desktopLinks = [...links, ...(role === "admin" ? [{ href: "/admin", label: "Admin", icon: null }] : [])]
+  const desktopLinks = [
+    ...links,
+    { href: "/novidades", label: "Novidades", icon: null },
+    ...(role === "admin" ? [{ href: "/admin", label: "Admin", icon: null }] : []),
+  ]
 
   const isActive = (href: string) =>
     pathname === href || (href !== "/feed" && href !== "/ranking" && href !== "/conta" && pathname.startsWith(href))

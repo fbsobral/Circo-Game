@@ -213,6 +213,13 @@ export function ContaClient({ user, googleLinked, isAdmin = false }: { user: Use
             </form>
           </Section>
 
+          <Section title="Novidades">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-[var(--muted)]">Veja tudo o que chegou de novo no app.</p>
+              <Link href="/novidades"><Button size="sm" variant="outline">Ver novidades</Button></Link>
+            </div>
+          </Section>
+
           {isAdmin && (
             <Section title="Administração">
               <div className="flex flex-wrap gap-2">
