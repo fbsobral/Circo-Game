@@ -258,21 +258,46 @@ export async function sendThreadCommentEmail(
   })
 }
 
+interface NewsSlide { icon: string; title: string; body: string }
+
+// Os slides do popup viram os passos do e-mail (tabelas e estilos inline, para funcionar nos clientes de e-mail).
+function newsSlidesHtml(slides: NewsSlide[]) {
+  if (slides.length === 0) return ""
+  const rows = slides.map((s, i) => `
+    <tr>
+      <td valign="top" width="56" style="padding:0 14px 18px 0;">
+        <div style="width:48px;height:48px;line-height:48px;text-align:center;font-size:24px;border-radius:24px;background:#191930;border:1px solid #4a3f22;">${escapeHtml(s.icon || "✨")}</div>
+      </td>
+      <td valign="top" style="padding:0 0 18px 0;">
+        ${slides.length > 1 ? `<div style="color:#c9a84c;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;margin:2px 0 4px;">Passo ${i + 1}</div>` : ""}
+        <div style="color:#f0eeee;font-size:16px;font-weight:700;margin:0 0 4px;">${escapeHtml(s.title)}</div>
+        <div style="color:#b4b2c8;font-size:14px;line-height:1.55;">${escapeHtml(s.body)}</div>
+      </td>
+    </tr>`).join("")
+  return `
+    <div style="background:#111120;border:1px solid #22223a;border-radius:12px;padding:22px 20px 4px;margin:24px 0 8px;">
+      ${slides.length > 1 ? `<p style="color:#8888aa;font-size:12px;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 16px;">Como funciona</p>` : ""}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>
+    </div>`
+}
+
 // Devolve o erro do Resend (ou null), para o e-mail de teste mostrar o motivo de uma falha.
-export async function sendNewsEmail(email: string, name: string, title: string, summary: string, url: string): Promise<string | null> {
+export async function sendNewsEmail(opts: { to: string; name: string; title: string; summary: string; slides: NewsSlide[]; url: string }): Promise<string | null> {
+  const { to, name, title, summary, slides, url } = opts
   if (!(await getSetting("email.resendApiKey"))) return "Nenhuma chave do Resend configurada."
   const result = await sendEmail({
-    to: email,
+    to,
     subject: `✨ Novidade no Circo Game: ${title}`,
     html: `
-      <div style="background:#0d0d14;color:#f0eeee;font-family:sans-serif;padding:40px;max-width:500px;margin:0 auto;border-radius:12px;">
+      <div style="background:#0d0d14;color:#f0eeee;font-family:sans-serif;padding:32px 24px;max-width:520px;margin:0 auto;border-radius:12px;">
         ${emailLogo}
-        <p style="color:#c9a84c;font-size:12px;letter-spacing:0.2em;text-transform:uppercase;margin:0 0 8px;">Novidade</p>
-        <h2 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;color:#f0eeee;">${escapeHtml(title)}</h2>
+        <p style="color:#c9a84c;font-size:12px;letter-spacing:0.2em;text-transform:uppercase;margin:0 0 8px;">✨ Novidade</p>
+        <h2 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;color:#f0eeee;font-size:26px;">${escapeHtml(title)}</h2>
         <p>Olá${name ? `, <strong>${escapeHtml(name.split(" ")[0])}</strong>` : ""}!</p>
         <p style="line-height:1.6;">${escapeHtml(summary)}</p>
+        ${newsSlidesHtml(slides)}
         <a href="${escapeHtml(url)}" style="display:inline-block;background:#c9a84c;color:#0d0d14;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:700;margin:16px 0 24px;">
-          Ver a novidade
+          Ver no Circo Game
         </a>
         <p style="color:#8888aa;font-size:12px;margin-top:32px;">Você recebeu este e-mail porque faz parte da turma no Circo Game.</p>
       </div>
@@ -280,4 +305,3 @@ export async function sendNewsEmail(email: string, name: string, title: string, 
   }).catch((err: unknown) => ({ error: { message: err instanceof Error ? err.message : "Falha ao falar com o Resend" } }))
   return result.error ? result.error.message : null
 }
-

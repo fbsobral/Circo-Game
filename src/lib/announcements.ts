@@ -74,7 +74,14 @@ export async function publishAnnouncement(id: string, opts: { sendEmail: boolean
     void (async () => {
       for (const u of users) {
         if (!u.email) continue
-        await sendNewsEmail(u.email, u.name ?? "", published.title, published.summary, `${opts.baseUrl}${url}`).catch(() => {})
+        await sendNewsEmail({
+          to: u.email,
+          name: u.name ?? "",
+          title: published.title,
+          summary: published.summary,
+          slides: parseSlides(published.slides),
+          url: `${opts.baseUrl}${url}`,
+        }).catch(() => {})
         await new Promise((r) => setTimeout(r, 600))
       }
     })()
