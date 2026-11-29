@@ -124,3 +124,23 @@ input, textarea, select {
   .marquee-viewport { overflow-x: auto; scrollbar-width: none; }
   .marquee-track { animation: none; }
 }
+
+/* Landing page */
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes landing-beam {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+.landing-rise { animation: landing-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.landing-float { animation: landing-float 6s ease-in-out infinite; }
+.landing-beam { animation: landing-beam 7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .landing-rise, .landing-float, .landing-beam { animation: none; }
+}

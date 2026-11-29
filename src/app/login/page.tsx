@@ -94,6 +94,10 @@ function LoginForm() {
           Esqueci minha senha
         </Link>
       </div>
+      <div className="mt-4 flex justify-center gap-4 text-[11px] text-[var(--muted)]">
+        <Link href="/privacidade" className="hover:text-[var(--text)] transition-colors">Política de privacidade</Link>
+        <Link href="/termos" className="hover:text-[var(--text)] transition-colors">Termos de uso</Link>
+      </div>
     </div>
   )
 }
