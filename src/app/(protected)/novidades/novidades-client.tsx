@@ -77,6 +77,7 @@ export function NovidadesClient({ announcements, isAdmin }: { announcements: Ite
   const [preview, setPreview] = useState<Item | null>(null)
   const [publishing, setPublishing] = useState<Item | null>(null)
   const [sendEmail, setSendEmail] = useState(true)
+  const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState("")
 
@@ -95,6 +96,17 @@ export function NovidadesClient({ announcements, isAdmin }: { announcements: Ite
     const data = await res.json().catch(() => ({}))
     setMessage(res.ok ? `Publicada! ${data.notified} pessoas avisadas${sendEmail ? " (e-mails sendo enviados)" : ""}.` : data.error ?? "Erro ao publicar")
     router.refresh()
+  }
+
+  async function sendTest(item: Item) {
+    setBusy(`test-${item.id}`)
+    setTestMsg(null)
+    const res = await fetch(`/api/novidades/${item.id}/email-teste`, { method: "POST" })
+    setBusy(null)
+    const data = await res.json().catch(() => ({}))
+    setTestMsg(res.ok
+      ? { ok: true, text: `E-mail de teste enviado para ${data.to}. Confira a caixa de entrada e o spam.` }
+      : { ok: false, text: data.error ?? "Não foi possível enviar o e-mail de teste" })
   }
 
   async function remove(item: Item) {
@@ -128,7 +140,7 @@ export function NovidadesClient({ announcements, isAdmin }: { announcements: Ite
                 <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0" style={{ border: "1px solid var(--border-bright)", color: "var(--muted)" }}>rascunho</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => { setPublishing(d); setSendEmail(true) }}>Publicar</Button>
+                <Button size="sm" onClick={() => { setPublishing(d); setSendEmail(true); setTestMsg(null) }}>Publicar</Button>
                 {d.slides.length > 0 && <Button size="sm" variant="outline" onClick={() => setPreview(d)}>Ver popup</Button>}
                 <Button size="sm" variant="ghost" onClick={() => setEditing(d)}>Editar</Button>
                 <Button size="sm" variant="ghost" onClick={() => remove(d)}>Apagar</Button>
@@ -136,10 +148,14 @@ export function NovidadesClient({ announcements, isAdmin }: { announcements: Ite
               {publishing?.id === d.id && (
                 <div className="rounded-xl p-3 space-y-3" style={{ background: "var(--primary-dim)", border: "1px solid rgba(201,168,76,0.35)" }}>
                   <p className="text-sm">Todo mundo vai receber uma notificação no app{d.slides.length ? " e ver o popup na próxima vez que entrar" : ""}.</p>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} className="accent-[var(--primary)]" />
-                    Enviar também por e-mail
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} className="accent-[var(--primary)]" />
+                      Enviar também por e-mail
+                    </label>
+                    <Button size="sm" variant="outline" loading={busy === `test-${d.id}`} onClick={() => sendTest(d)}>Enviar e-mail de teste para mim</Button>
+                  </div>
+                  {testMsg && <p className="text-xs" style={{ color: testMsg.ok ? "var(--primary)" : "var(--danger, #e05c7a)" }}>{testMsg.text}</p>}
                   <div className="flex gap-2">
                     <Button size="sm" loading={busy === d.id} onClick={() => publish(d)}>Confirmar publicação</Button>
                     <Button size="sm" variant="ghost" onClick={() => setPublishing(null)}>Cancelar</Button>

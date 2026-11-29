@@ -258,8 +258,10 @@ export async function sendThreadCommentEmail(
   })
 }
 
-export async function sendNewsEmail(email: string, name: string, title: string, summary: string, url: string) {
-  await sendEmail({
+// Devolve o erro do Resend (ou null), para o e-mail de teste mostrar o motivo de uma falha.
+export async function sendNewsEmail(email: string, name: string, title: string, summary: string, url: string): Promise<string | null> {
+  if (!(await getSetting("email.resendApiKey"))) return "Nenhuma chave do Resend configurada."
+  const result = await sendEmail({
     to: email,
     subject: `✨ Novidade no Circo Game: ${title}`,
     html: `
@@ -275,6 +277,7 @@ export async function sendNewsEmail(email: string, name: string, title: string, 
         <p style="color:#8888aa;font-size:12px;margin-top:32px;">Você recebeu este e-mail porque faz parte da turma no Circo Game.</p>
       </div>
     `,
-  })
+  }).catch((err: unknown) => ({ error: { message: err instanceof Error ? err.message : "Falha ao falar com o Resend" } }))
+  return result.error ? result.error.message : null
 }
 
