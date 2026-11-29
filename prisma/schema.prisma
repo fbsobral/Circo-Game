@@ -140,6 +140,8 @@ model Post {
   content   String   @db.Text
   imageUrl  String?  @db.Text
   videoId   String?
+  // Post ou Reel público do Instagram incorporado, ex.: "reel/C1a2B3c4D5e".
+  instagramPath String?
   createdAt DateTime @default(now())
 
   author   User          @relation(fields: [authorId], references: [id], onDelete: Cascade)

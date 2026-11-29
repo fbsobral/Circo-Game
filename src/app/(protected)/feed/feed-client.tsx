@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { compressImage, CommentImageButton, CommentImagePreview, CommentPhoto } from "@/components/comment-image"
 import { highlightMentions, MentionInput, MentionDropdown, useMentionUsers, useMentionAutocomplete } from "@/components/mention-autocomplete"
 import { findYouTubeId } from "@/lib/youtube-url"
+import { findInstagramPath } from "@/lib/instagram-url"
 
 interface Author { id: string; name: string | null; image: string | null }
 
@@ -27,6 +28,7 @@ interface Post {
   content: string
   imageUrl: string | null
   videoId?: string | null
+  instagramPath?: string | null
   createdAt: string
   author: Author
   likes: LikeWithUser[]
@@ -592,6 +594,21 @@ function PostCard({ post, currentUserId, onDelete, onEdit }: {
         </div>
       )}
 
+      {/* Reel/post público do Instagram */}
+      {!editing && post.instagramPath && (
+        <div className="px-4 pb-3 flex justify-center">
+          <iframe
+            src={`https://www.instagram.com/${post.instagramPath}/embed/`}
+            title="Post do Instagram"
+            loading="lazy"
+            allow="encrypted-media; fullscreen"
+            allowFullScreen
+            className="w-full max-w-[400px] rounded-xl"
+            style={{ height: 620, border: "1px solid var(--border)", background: "#fff" }}
+          />
+        </div>
+      )}
+
       {/* Images */}
       {!editing && images.length > 0 && (
         <div className="px-4 pb-3">
@@ -876,7 +893,10 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
   // Link do YouTube colado no texto vira o vídeo do post (a não ser que a pessoa remova).
   const detectedLinkId = videoId || uploading ? null : findYouTubeId(content)
   const linkId = detectedLinkId && detectedLinkId !== dismissedLinkId ? detectedLinkId : null
-  const hasVideo = !!videoId || !!linkId
+  // Sem vídeo do YouTube, um Reel/post do Instagram colado no texto.
+  const detectedIgPath = videoId || uploading || linkId ? null : findInstagramPath(content)
+  const igPath = detectedIgPath && detectedIgPath !== dismissedLinkId ? detectedIgPath : null
+  const hasVideo = !!videoId || !!linkId || !!igPath
 
   function removeImage(i: number) {
     setPreviews((p) => p.filter((_, idx) => idx !== i))
@@ -893,7 +913,13 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
       body: JSON.stringify({
         content,
         imageUrl: images.length ? images.join("|||") : null,
-        ...(videoId ? { videoId } : linkId ? { videoUrl: `https://youtu.be/${linkId}` } : { detectLink: false }),
+        ...(videoId
+          ? { videoId }
+          : linkId
+            ? { videoUrl: `https://youtu.be/${linkId}` }
+            : igPath
+              ? { instagramUrl: `https://www.instagram.com/${igPath}/` }
+              : { detectLink: false }),
       }),
     })
     setLoading(false)
@@ -967,6 +993,13 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
                   <span className="absolute inset-0 flex items-center justify-center text-white"><IconVideo /></span>
                   <span className="absolute inset-x-0 bottom-0 px-2 py-0.5 text-[10px] text-white" style={{ background: "linear-gradient(transparent, rgba(0,0,0,0.75))" }}>YouTube</span>
                   <button type="button" onClick={() => setDismissedLinkId(linkId)} aria-label="Não anexar o vídeo" className="absolute right-1 top-1 w-5 h-5 rounded-full text-[10px] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.7)", color: "#fff" }}>×</button>
+                </div>
+              )}
+              {igPath && (
+                <div role="img" aria-label="Post do Instagram anexado" className="relative h-20 w-32 overflow-hidden rounded-xl" style={{ background: "linear-gradient(135deg, #f58529 0%, #dd2a7b 50%, #8134af 80%, #515bd4 100%)" }}>
+                  <span className="absolute inset-0 flex items-center justify-center text-white"><IconVideo /></span>
+                  <span className="absolute inset-x-0 bottom-0 px-2 py-0.5 text-[10px] text-white" style={{ background: "linear-gradient(transparent, rgba(0,0,0,0.5))" }}>Instagram</span>
+                  <button type="button" onClick={() => setDismissedLinkId(igPath)} aria-label="Não anexar o post do Instagram" className="absolute right-1 top-1 w-5 h-5 rounded-full text-[10px] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.7)", color: "#fff" }}>×</button>
                 </div>
               )}
               {previews.map((src, i) => (

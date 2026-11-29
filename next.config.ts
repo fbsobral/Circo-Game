@@ -11,8 +11,8 @@ const csp = [
   "font-src 'self' data:",
   // Vídeos dos posts: o navegador envia o arquivo direto para o YouTube.
   `connect-src 'self' https://www.googleapis.com${isProd ? "" : " ws: wss:"}`,
-  // Player do YouTube nos posts.
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+  // Players do YouTube e do Instagram nos posts.
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.instagram.com",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
