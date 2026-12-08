@@ -378,12 +378,14 @@ function CommentRow({ comment, postId, currentUserId, mentionMap, onDelete, onEd
   )
 }
 
-function PostCard({ post, currentUserId, onDelete, onEdit }: {
+function PostCard({ post, currentUserId, onDelete, onEdit, classMentionMap = {} }: {
   post: Post
   currentUserId: string
   onDelete: (id: string) => void
   onEdit: (id: string, content: string) => void
+  classMentionMap?: Record<string, string>
 }) {
+  const mentionMap = { ...classMentionMap, ...post.mentionMap }
   const likedByMe = post.likes.some((l) => l.userId === currentUserId)
   const [liked, setLiked] = useState(likedByMe)
   const [likeCount, setLikeCount] = useState(post.likes.length)
@@ -575,7 +577,7 @@ function PostCard({ post, currentUserId, onDelete, onEdit }: {
             </div>
           </form>
         ) : (
-          <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: "var(--text)" }}>{highlightMentions(post.content, post.mentionMap)}</p>
+          <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: "var(--text)" }}>{highlightMentions(post.content, mentionMap)}</p>
         )}
       </div>
 
@@ -774,7 +776,7 @@ function PostCard({ post, currentUserId, onDelete, onEdit }: {
               comment={c}
               postId={post.id}
               currentUserId={currentUserId}
-              mentionMap={post.mentionMap}
+              mentionMap={mentionMap}
               onDelete={(id) => {
                 setComments((prev) => prev.filter((x) => x.id !== id))
                 setCommentCount((n) => n - 1)
@@ -1091,6 +1093,10 @@ interface FeedClientProps {
 export function FeedClient({ initialPosts, nextCursor: initCursor, currentUserId, currentUserName, currentUserImage, singlePost = false, videoEnabled = false }: FeedClientProps) {
   const router = useRouter()
   const [posts, setPosts] = useState<Post[]>(initialPosts)
+  // Nomes da turma: reconhece menções em posts e comentários recém-criados, sem recarregar a página.
+  const { users: classUsers, load: loadClassUsers } = useMentionUsers()
+  useEffect(() => { loadClassUsers() }, [loadClassUsers])
+  const classMentionMap = Object.fromEntries(classUsers.filter((u) => u.name).map((u) => [u.name!.trim().toLowerCase(), u.id]))
 
   useEffect(() => {
     const match = window.location.hash.match(/^#post-(.+)$/)
@@ -1134,7 +1140,7 @@ export function FeedClient({ initialPosts, nextCursor: initCursor, currentUserId
       )}
 
       {posts.map((post) => (
-        <PostCard key={post.id} post={post} currentUserId={currentUserId} onDelete={removePost} onEdit={editPost} />
+        <PostCard key={post.id} post={post} currentUserId={currentUserId} onDelete={removePost} onEdit={editPost} classMentionMap={classMentionMap} />
       ))}
 
       {cursor && (

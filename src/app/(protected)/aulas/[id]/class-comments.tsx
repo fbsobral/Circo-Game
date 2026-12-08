@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import Link from "next/link"
 import { Avatar } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -170,13 +170,16 @@ interface Props {
   mentionMap?: Record<string, string>
 }
 
-export function ClassComments({ classId, currentUserId, initialComments, mentionMap = {} }: Props) {
+export function ClassComments({ classId, currentUserId, initialComments, mentionMap: initialMentionMap = {} }: Props) {
   const [comments, setComments] = useState<Comment[]>(initialComments)
   const [text, setText] = useState("")
   const [loading, setLoading] = useState(false)
   const [image, setImage] = useState<string | null>(null)
   const ref = useRef<HTMLInputElement>(null)
   const { users, load: loadUsers } = useMentionUsers()
+  // Nomes da turma: reconhece menções em comentários recém-criados, sem recarregar a página.
+  useEffect(() => { loadUsers() }, [loadUsers])
+  const mentionMap = { ...Object.fromEntries(users.filter((u) => u.name).map((u) => [u.name!.trim().toLowerCase(), u.id])), ...initialMentionMap }
   const mention = useMentionAutocomplete(ref, text, setText, users, loadUsers)
 
   async function submit(e: React.FormEvent) {
