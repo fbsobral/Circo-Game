@@ -10,7 +10,7 @@ import { highlightMentions, MentionInput, MentionDropdown, useMentionUsers, useM
 import { findYouTubeId } from "@/lib/youtube-url"
 import { findInstagramPath } from "@/lib/instagram-url"
 import { timeAgo } from "@/lib/utils"
-import { ClassCommentCard, ClassReviewCard, ClassStarsCard } from "./class-activity-cards"
+import { ClassActivityGroup, type ClassActivityItem } from "./class-activity-cards"
 import type { ClassCommentItem, ClassReviewItem, ClassStarsItem } from "@/lib/feed-types"
 
 interface Author { id: string; name: string | null; image: string | null }
@@ -1078,6 +1078,21 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
 // Posts e itens vindos das aulas (comentário, avaliação, estrelas registradas), na mesma linha do tempo.
 type FeedItem = Post | ClassCommentItem | ClassReviewItem | ClassStarsItem
 
+// Itens de aula que vêm em sequência na mesma aula viram um cartão só (a linha do tempo é preservada:
+// um post no meio separa os grupos). Feito ao desenhar, então "Carregar mais" também junta certo.
+type FeedRow = { type: "post"; post: Post } | { type: "class"; classId: string; items: ClassActivityItem[] }
+
+function toRows(items: FeedItem[]): FeedRow[] {
+  const rows: FeedRow[] = []
+  for (const item of items) {
+    if (isPost(item)) { rows.push({ type: "post", post: item }); continue }
+    const last = rows[rows.length - 1]
+    if (last?.type === "class" && last.classId === item.class.id) last.items.push(item)
+    else rows.push({ type: "class", classId: item.class.id, items: [item] })
+  }
+  return rows
+}
+
 const isPost = (item: FeedItem): item is Post => !item.kind || item.kind === "post"
 
 interface FeedClientProps {
@@ -1139,13 +1154,11 @@ export function FeedClient({ initialItems, nextCursor: initCursor, currentUserId
         </div>
       )}
 
-      {posts.map((item) => {
-        if (isPost(item)) {
-          return <PostCard key={`post-${item.id}`} post={item} currentUserId={currentUserId} onDelete={removePost} onEdit={editPost} classMentionMap={classMentionMap} />
+      {toRows(posts).map((row) => {
+        if (row.type === "post") {
+          return <PostCard key={`post-${row.post.id}`} post={row.post} currentUserId={currentUserId} onDelete={removePost} onEdit={editPost} classMentionMap={classMentionMap} />
         }
-        if (item.kind === "class_comment") return <ClassCommentCard key={`comment-${item.id}`} item={{ ...item, mentionMap: { ...classMentionMap, ...item.mentionMap } }} />
-        if (item.kind === "class_review") return <ClassReviewCard key={`review-${item.id}`} item={{ ...item, mentionMap: { ...classMentionMap, ...item.mentionMap } }} />
-        return <ClassStarsCard key={`stars-${item.id}`} item={item} />
+        return <ClassActivityGroup key={`class-${row.classId}-${row.items[0].kind}-${row.items[0].id}`} items={row.items} classMentionMap={classMentionMap} />
       })}
 
       {cursor && (
