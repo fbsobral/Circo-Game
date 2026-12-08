@@ -223,6 +223,8 @@ model ClassReview {
   stars     Int
   diamond   Boolean  @default(false)
   comment   String?  @db.Text
+  // Avaliação mostrada no feed da turma. Avaliações antigas ficam fora (eram só do professor).
+  showInFeed Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

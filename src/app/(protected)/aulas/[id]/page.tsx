@@ -187,7 +187,7 @@ export default async function AulaDetailPage({ params }: { params: Promise<{ id:
       </div>
       {/* Student review (feedback to the teacher) */}
       {myRecord && (
-        <ClassReviewForm classId={id} initialStars={myReview?.stars ?? 0} initialDiamond={myReview?.diamond ?? false} initialComment={myReview?.comment ?? ""} />
+        <ClassReviewForm classId={id} initialStars={myReview?.stars ?? 0} initialDiamond={myReview?.diamond ?? false} initialComment={myReview?.comment ?? ""} initialShowInFeed={myReview ? myReview.showInFeed : true} />
       )}
 
       {/* Teacher view of student reviews */}

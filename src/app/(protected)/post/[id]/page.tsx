@@ -63,7 +63,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         ← Feed
       </Link>
       <FeedClient
-        initialPosts={[serialized]}
+        initialItems={[{ ...serialized, kind: "post" as const }]}
         nextCursor={null}
         currentUserId={session!.user.id}
         currentUserName={session!.user.name ?? ""}

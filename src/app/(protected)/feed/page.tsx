@@ -1,10 +1,10 @@
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { FeedClient } from "./feed-client"
+import { getFeedPage } from "@/lib/feed"
 import { MiniRankingRow } from "./mini-ranking-row"
 import { BirthdayCard } from "./birthday-card"
 import { isYouTubeConnected } from "@/lib/youtube"
-import { mentionLookupNames } from "@/lib/mention-text"
 import { rankWithTies } from "@/lib/ranking"
 import { SCORE_RECORD_SELECT, scoreRecords } from "@/lib/scoring"
 import { getActiveSeason, seasonRecordWhere } from "@/lib/seasons"
@@ -45,49 +45,14 @@ async function MiniRanking() {
 export default async function FeedPage() {
   const session = await auth()
   const userId = session!.user.id
-
-  const initialData = await db.post.findMany({
-    take: 10,
-    orderBy: { createdAt: "desc" },
-    include: {
-      author: { select: { id: true, name: true, image: true } },
-      likes: { include: { user: { select: { id: true, name: true, image: true } } } },
-      _count: { select: { comments: true } },
-      comments: {
-        orderBy: { createdAt: "desc" },
-        take: 3,
-        include: {
-          author: { select: { id: true, name: true, image: true } },
-          likes: { select: { userId: true } },
-        },
-      },
-    },
-  })
-
-  const nextCursor = initialData.length === 10 ? initialData[initialData.length - 1].id : null
-
-  const allNames = [...new Set(initialData.flatMap((p) => [
-    ...mentionLookupNames(p.content),
-    ...p.comments.flatMap((c) => mentionLookupNames(c.content)),
-  ]))]
-  const mentionedUsers = allNames.length
-    ? await db.user.findMany({ where: { name: { in: allNames, mode: "insensitive" } }, select: { id: true, name: true } })
-    : []
-  const mentionMap = Object.fromEntries(mentionedUsers.map((u) => [u.name!.toLowerCase(), u.id]))
-
-  const serialized = initialData.map(({ comments, ...p }) => ({
-    ...p,
-    createdAt: p.createdAt.toISOString(),
-    recentComments: [...comments].reverse().map((c) => ({ ...c, createdAt: c.createdAt.toISOString() })),
-    mentionMap,
-  }))
+  const { items, nextCursor } = await getFeedPage({ cursor: null, viewerId: userId })
 
   return (
     <div className="space-y-4">
       <MiniRanking />
       <BirthdayCard currentUserId={userId} />
       <FeedClient
-        initialPosts={serialized}
+        initialItems={items}
         nextCursor={nextCursor}
         currentUserId={userId}
         currentUserName={session!.user.name ?? ""}

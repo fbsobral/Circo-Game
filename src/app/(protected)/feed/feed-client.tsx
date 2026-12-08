@@ -9,6 +9,9 @@ import { compressImage, CommentImageButton, CommentImagePreview, CommentPhoto } 
 import { highlightMentions, MentionInput, MentionDropdown, useMentionUsers, useMentionAutocomplete } from "@/components/mention-autocomplete"
 import { findYouTubeId } from "@/lib/youtube-url"
 import { findInstagramPath } from "@/lib/instagram-url"
+import { timeAgo } from "@/lib/utils"
+import { ClassCommentCard, ClassReviewCard, ClassStarsCard } from "./class-activity-cards"
+import type { ClassCommentItem, ClassReviewItem, ClassStarsItem } from "@/lib/feed-types"
 
 interface Author { id: string; name: string | null; image: string | null }
 
@@ -24,6 +27,7 @@ interface Comment {
 interface LikeWithUser { userId: string; user: { id: string; name: string | null; image: string | null } }
 
 interface Post {
+  kind?: "post"
   id: string
   content: string
   imageUrl: string | null
@@ -35,15 +39,6 @@ interface Post {
   _count: { comments: number }
   recentComments?: Comment[]
   mentionMap?: Record<string, string>
-}
-
-function timeAgo(date: string) {
-  const diff = (Date.now() - new Date(date).getTime()) / 1000
-  if (diff < 60) return "agora"
-  if (diff < 3600) return `${Math.floor(diff / 60)}min`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h`
-  if (diff < 604800) return `${Math.floor(diff / 86400)}d`
-  return new Date(date).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })
 }
 
 function IconHeart({ filled }: { filled: boolean }) {
@@ -1080,8 +1075,13 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
   )
 }
 
+// Posts e itens vindos das aulas (comentário, avaliação, estrelas registradas), na mesma linha do tempo.
+type FeedItem = Post | ClassCommentItem | ClassReviewItem | ClassStarsItem
+
+const isPost = (item: FeedItem): item is Post => !item.kind || item.kind === "post"
+
 interface FeedClientProps {
-  initialPosts: Post[]
+  initialItems: FeedItem[]
   nextCursor: string | null
   currentUserId: string
   currentUserName: string
@@ -1090,9 +1090,9 @@ interface FeedClientProps {
   videoEnabled?: boolean
 }
 
-export function FeedClient({ initialPosts, nextCursor: initCursor, currentUserId, currentUserName, currentUserImage, singlePost = false, videoEnabled = false }: FeedClientProps) {
+export function FeedClient({ initialItems, nextCursor: initCursor, currentUserId, currentUserName, currentUserImage, singlePost = false, videoEnabled = false }: FeedClientProps) {
   const router = useRouter()
-  const [posts, setPosts] = useState<Post[]>(initialPosts)
+  const [posts, setPosts] = useState<FeedItem[]>(initialItems)
   // Nomes da turma: reconhece menções em posts e comentários recém-criados, sem recarregar a página.
   const { users: classUsers, load: loadClassUsers } = useMentionUsers()
   useEffect(() => { loadClassUsers() }, [loadClassUsers])
@@ -1111,19 +1111,19 @@ export function FeedClient({ initialPosts, nextCursor: initCursor, currentUserId
 
   function removePost(id: string) {
     if (singlePost) { router.push("/feed"); return }
-    setPosts((p) => p.filter((post) => post.id !== id))
+    setPosts((p) => p.filter((item) => !(isPost(item) && item.id === id)))
   }
 
   function editPost(id: string, content: string) {
-    setPosts((p) => p.map((post) => post.id === id ? { ...post, content } : post))
+    setPosts((p) => p.map((item) => (isPost(item) && item.id === id ? { ...item, content } : item)))
   }
 
   const loadMore = useCallback(async () => {
     if (!cursor || loadingMore) return
     setLoadingMore(true)
-    const res = await fetch(`/api/posts?cursor=${cursor}`)
+    const res = await fetch(`/api/posts?cursor=${encodeURIComponent(cursor)}`)
     const data = await res.json()
-    setPosts((p) => [...p, ...data.posts])
+    setPosts((p) => [...p, ...data.items])
     setCursor(data.nextCursor)
     setLoadingMore(false)
   }, [cursor, loadingMore])
@@ -1139,9 +1139,14 @@ export function FeedClient({ initialPosts, nextCursor: initCursor, currentUserId
         </div>
       )}
 
-      {posts.map((post) => (
-        <PostCard key={post.id} post={post} currentUserId={currentUserId} onDelete={removePost} onEdit={editPost} classMentionMap={classMentionMap} />
-      ))}
+      {posts.map((item) => {
+        if (isPost(item)) {
+          return <PostCard key={`post-${item.id}`} post={item} currentUserId={currentUserId} onDelete={removePost} onEdit={editPost} classMentionMap={classMentionMap} />
+        }
+        if (item.kind === "class_comment") return <ClassCommentCard key={`comment-${item.id}`} item={{ ...item, mentionMap: { ...classMentionMap, ...item.mentionMap } }} />
+        if (item.kind === "class_review") return <ClassReviewCard key={`review-${item.id}`} item={{ ...item, mentionMap: { ...classMentionMap, ...item.mentionMap } }} />
+        return <ClassStarsCard key={`stars-${item.id}`} item={item} />
+      })}
 
       {cursor && (
         <div className="text-center pt-2">

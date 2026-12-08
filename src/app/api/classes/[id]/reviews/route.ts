@@ -15,6 +15,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const diamond = body.diamond === true
   const stars = diamond ? 3 : body.stars
   const comment = body.comment
+  // Só aparece no feed da turma se a pessoa escolheu isso (o formulário manda o valor explícito).
+  const showInFeed = body.showInFeed === true
 
   if (!Number.isInteger(stars) || stars < 1 || stars > 3) {
     return NextResponse.json({ error: "Escolha de 1 a 3 estrelas" }, { status: 400 })
@@ -38,8 +40,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const review = await db.classReview.upsert({
     where: { classId_studentId: { classId, studentId: userId } },
-    create: { classId, studentId: userId, stars, diamond, comment: text || null },
-    update: { stars, diamond, comment: text || null },
+    create: { classId, studentId: userId, stars, diamond, comment: text || null, showInFeed },
+    update: { stars, diamond, comment: text || null, showInFeed },
   })
 
   if (!existing && cls.createdBy.id !== userId) {

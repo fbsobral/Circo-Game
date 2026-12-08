@@ -4,7 +4,7 @@ import { isSafeImageList } from "@/lib/security"
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit"
 import { db } from "@/lib/db"
 import { notifyMentions } from "@/lib/mentions"
-import { mentionLookupNames } from "@/lib/mention-text"
+import { getFeedPage } from "@/lib/feed"
 import { findYouTubeId, isYouTubeId, parseYouTubeUrl } from "@/lib/youtube-url"
 import { findInstagramPath, parseInstagramUrl } from "@/lib/instagram-url"
 
@@ -12,41 +12,9 @@ export async function GET(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
 
-  const { searchParams } = new URL(req.url)
-  const cursor = searchParams.get("cursor")
-  const take = 10
-
-  const rawPosts = await db.post.findMany({
-    take,
-    ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
-    orderBy: { createdAt: "desc" },
-    include: {
-      author: { select: { id: true, name: true, image: true } },
-      likes: { include: { user: { select: { id: true, name: true, image: true } } } },
-      _count: { select: { comments: true } },
-      comments: {
-        orderBy: { createdAt: "desc" },
-        take: 3,
-        include: {
-          author: { select: { id: true, name: true, image: true } },
-          likes: { select: { userId: true } },
-        },
-      },
-    },
-  })
-
-  const allNames = [...new Set(rawPosts.flatMap((p) => [
-    ...mentionLookupNames(p.content),
-    ...p.comments.flatMap((c) => mentionLookupNames(c.content)),
-  ]))]
-  const mentionedUsers = allNames.length
-    ? await db.user.findMany({ where: { name: { in: allNames, mode: "insensitive" } }, select: { id: true, name: true } })
-    : []
-  const mentionMap = Object.fromEntries(mentionedUsers.map((u) => [u.name!.toLowerCase(), u.id]))
-
-  const posts = rawPosts.map(({ comments, ...p }) => ({ ...p, recentComments: [...comments].reverse(), mentionMap }))
-  const nextCursor = posts.length === take ? posts[posts.length - 1].id : null
-  return NextResponse.json({ posts, nextCursor })
+  const { items, nextCursor } = await getFeedPage({ cursor: new URL(req.url).searchParams.get("cursor"), viewerId: session.user.id })
+  // "posts" é o formato antigo (abas abertas antes desta versão): só os posts.
+  return NextResponse.json({ items, posts: items.filter((i) => i.kind === "post"), nextCursor })
 }
 
 export async function POST(req: NextRequest) {

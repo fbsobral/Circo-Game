@@ -40,3 +40,12 @@ export function getEarnedBadges(totalStars: number) {
 export function getNextBadge(totalStars: number) {
   return BADGES.find((b) => totalStars < b.threshold) ?? null
 }
+
+export function timeAgo(date: string): string {
+  const diff = (Date.now() - new Date(date).getTime()) / 1000
+  if (diff < 60) return "agora"
+  if (diff < 3600) return `${Math.floor(diff / 60)}min`
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h`
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d`
+  return new Date(date).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })
+}

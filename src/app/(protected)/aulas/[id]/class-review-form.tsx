@@ -4,17 +4,19 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 
-export function ClassReviewForm({ classId, initialStars, initialDiamond, initialComment }: {
+export function ClassReviewForm({ classId, initialStars, initialDiamond, initialComment, initialShowInFeed }: {
   classId: string
   initialStars: number
   initialDiamond: boolean
   initialComment: string
+  initialShowInFeed: boolean
 }) {
   const router = useRouter()
   const [stars, setStars] = useState(initialStars)
   const [diamond, setDiamond] = useState(initialDiamond)
   const [hover, setHover] = useState(0)
   const [comment, setComment] = useState(initialComment)
+  const [showInFeed, setShowInFeed] = useState(initialShowInFeed)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [saved, setSaved] = useState(initialStars > 0)
@@ -27,7 +29,7 @@ export function ClassReviewForm({ classId, initialStars, initialDiamond, initial
     const res = await fetch(`/api/classes/${classId}/reviews`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ stars, diamond, comment }),
+      body: JSON.stringify({ stars, diamond, comment, showInFeed }),
     })
     setLoading(false)
     if (!res.ok) {
@@ -91,6 +93,15 @@ export function ClassReviewForm({ classId, initialStars, initialDiamond, initial
         className="w-full rounded-xl px-3 py-2 text-sm resize-none focus:outline-none focus:border-[var(--primary)] transition-colors"
         style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text)", fontSize: "16px" }}
       />
+
+      <label className="flex items-start gap-2 text-xs text-[var(--muted)] cursor-pointer">
+        <input type="checkbox" checked={showInFeed} onChange={(e) => setShowInFeed(e.target.checked)} className="mt-0.5 accent-[var(--primary)]" />
+        <span>
+          <span style={{ color: "var(--text)" }}>Mostrar minha avaliação no feed da turma</span>
+          <br />
+          Aparece com o seu nome, as estrelas e o comentário. Desmarcado, só o professor vê.
+        </span>
+      </label>
 
       {error && <p className="text-xs text-[var(--danger)]">{error}</p>}
 
