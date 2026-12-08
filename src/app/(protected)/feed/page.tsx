@@ -4,7 +4,7 @@ import { FeedClient } from "./feed-client"
 import { MiniRankingRow } from "./mini-ranking-row"
 import { BirthdayCard } from "./birthday-card"
 import { isYouTubeConnected } from "@/lib/youtube"
-import { extractMentionNames } from "@/lib/mentions"
+import { mentionLookupNames } from "@/lib/mention-text"
 import { rankWithTies } from "@/lib/ranking"
 import { SCORE_RECORD_SELECT, scoreRecords } from "@/lib/scoring"
 import { getActiveSeason, seasonRecordWhere } from "@/lib/seasons"
@@ -67,8 +67,8 @@ export default async function FeedPage() {
   const nextCursor = initialData.length === 10 ? initialData[initialData.length - 1].id : null
 
   const allNames = [...new Set(initialData.flatMap((p) => [
-    ...extractMentionNames(p.content),
-    ...p.comments.flatMap((c) => extractMentionNames(c.content)),
+    ...mentionLookupNames(p.content),
+    ...p.comments.flatMap((c) => mentionLookupNames(c.content)),
   ]))]
   const mentionedUsers = allNames.length
     ? await db.user.findMany({ where: { name: { in: allNames, mode: "insensitive" } }, select: { id: true, name: true } })

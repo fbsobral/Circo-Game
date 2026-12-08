@@ -106,6 +106,7 @@ function CommentRow({ comment, classId, currentUserId, mentionMap, onDelete, onE
           {editing ? (
             <div className="relative mt-1">
               <MentionInput
+                knownNames={editUsers.map((u) => u.name ?? "")}
                 inputRef={editRef}
                 value={editText}
                 onChange={setEditText}
@@ -225,6 +226,7 @@ export function ClassComments({ classId, currentUserId, initialComments, mention
           <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <MentionInput
+              knownNames={users.map((u) => u.name ?? "")}
               inputRef={ref}
               placeholder="Escreva um comentário... (@nome para mencionar)"
               value={text}

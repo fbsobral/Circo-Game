@@ -3,7 +3,7 @@ import { db } from "@/lib/db"
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { FeedClient } from "../../feed/feed-client"
-import { extractMentionNames } from "@/lib/mentions"
+import { mentionLookupNames } from "@/lib/mention-text"
 import type { Metadata } from "next"
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -41,8 +41,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   if (!post) notFound()
 
   const names = [...new Set([
-    ...extractMentionNames(post.content),
-    ...post.comments.flatMap((c) => extractMentionNames(c.content)),
+    ...mentionLookupNames(post.content),
+    ...post.comments.flatMap((c) => mentionLookupNames(c.content)),
   ])]
   const mentioned = names.length
     ? await db.user.findMany({ where: { name: { in: names, mode: "insensitive" } }, select: { id: true, name: true } })

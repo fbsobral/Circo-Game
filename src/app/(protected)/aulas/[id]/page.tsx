@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { DeleteClassButton } from "./delete-class-button"
 import { ClassComments } from "./class-comments"
 import { ClassReviewForm } from "./class-review-form"
-import { extractMentionNames } from "@/lib/mentions"
+import { mentionLookupNames } from "@/lib/mention-text"
 import { WEEKLY_BONUS, formatPoints, isBirthdayClass, weeklyBonusClassIds } from "@/lib/scoring"
 import type { Metadata } from "next"
 
@@ -88,7 +88,7 @@ export default async function AulaDetailPage({ params }: { params: Promise<{ id:
   const reviewAvg = reviews.length ? reviews.reduce((s, r) => s + r.stars, 0) / reviews.length : null
   const reviewDiamonds = reviews.filter((r) => r.diamond).length
 
-  const mentionNames = [...new Set(cls.comments.flatMap((c) => extractMentionNames(c.content)))].filter((n) => n.toLowerCase() !== "todos")
+  const mentionNames = [...new Set(cls.comments.flatMap((c) => mentionLookupNames(c.content)))].filter((n) => n.toLowerCase() !== "todos")
   const mentionedUsers = mentionNames.length
     ? await db.user.findMany({ where: { name: { in: mentionNames, mode: "insensitive" } }, select: { id: true, name: true } })
     : []

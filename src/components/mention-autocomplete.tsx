@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect, useLayoutEffect } from "react
 import { createPortal } from "react-dom"
 import Link from "next/link"
 import { Avatar } from "@/components/ui/avatar"
+import { splitMentions } from "@/lib/mention-text"
 
 export interface MentionUser { id: string; name: string | null; image: string | null }
 
@@ -217,22 +218,21 @@ export function MentionDropdown({ mention }: { mention: MentionState }) {
   )
 }
 
-export function highlightMentions(text: string, mentionMap: Record<string, string> = {}, overlay = false) {
-  const parts = text.split(/(@todos|@\p{Lu}\S*(?:\s+\p{Lu}\S*)*)/gu)
-  return parts.map((part, i) => {
-    if (!part.startsWith("@")) return part
-    const isBroadcast = part.toLowerCase() === "@todos"
-    const color = isBroadcast ? "#a78bfa" : "var(--primary)"
-    const userId = !isBroadcast ? mentionMap[part.slice(1).toLowerCase()] : undefined
-    if (!overlay && userId) {
-      return <Link key={i} href={`/perfil/${userId}`} style={{ color, fontWeight: 600 }}>{part}</Link>
-    }
-    return <span key={i} style={{ color, fontWeight: 600 }}>{part}</span>
+// Pinta as @menções. No editor (overlay) só muda a cor: negrito alargaria as letras e
+// desalinharia o cursor do campo de texto que fica por baixo.
+export function highlightMentions(text: string, mentionMap: Record<string, string> = {}, overlay = false, knownNames: string[] = []) {
+  return splitMentions(text, [...Object.keys(mentionMap), ...knownNames]).map((seg, i) => {
+    if (!seg.mention) return seg.text
+    const color = seg.mention.broadcast ? "#a78bfa" : "var(--primary)"
+    if (overlay) return <span key={i} style={{ color }}>{seg.text}</span>
+    const userId = seg.mention.broadcast ? undefined : mentionMap[seg.mention.name]
+    if (userId) return <Link key={i} href={`/perfil/${userId}`} style={{ color, fontWeight: 600 }}>{seg.text}</Link>
+    return <span key={i} style={{ color, fontWeight: 600 }}>{seg.text}</span>
   })
 }
 
 export function MentionInput({
-  inputRef, value, onChange, placeholder, autoFocus, onFocus, onKeyUp, onKeyDown, className = "",
+  inputRef, value, onChange, placeholder, autoFocus, onFocus, onKeyUp, onKeyDown, className = "", knownNames = [],
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>
   value: string
@@ -243,6 +243,7 @@ export function MentionInput({
   onKeyUp?: (e: React.KeyboardEvent<HTMLInputElement>) => void
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void
   className?: string
+  knownNames?: string[]
 }) {
   const [scroll, setScroll] = useState(0)
   const sync = () => setScroll(inputRef.current?.scrollLeft ?? 0)
@@ -271,7 +272,7 @@ export function MentionInput({
         aria-hidden
       >
         <span className="whitespace-pre" style={{ transform: `translateX(${-scroll}px)` }}>
-          {highlightMentions(value, {}, true)}
+          {highlightMentions(value, {}, true, knownNames)}
         </span>
       </div>
     </div>

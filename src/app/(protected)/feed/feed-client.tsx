@@ -321,6 +321,7 @@ function CommentRow({ comment, postId, currentUserId, mentionMap, onDelete, onEd
           {editing ? (
             <div className="relative mt-1">
               <MentionInput
+                knownNames={editUsers.map((u) => u.name ?? "")}
                 inputRef={editRef}
                 value={editText}
                 onChange={setEditText}
@@ -787,6 +788,7 @@ function PostCard({ post, currentUserId, onDelete, onEdit }: {
             <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <MentionInput
+                knownNames={commentUsers.map((u) => u.name ?? "")}
                 inputRef={commentRef}
                 placeholder="Escreva um comentário..."
                 value={commentText}
@@ -815,6 +817,12 @@ function PostCard({ post, currentUserId, onDelete, onEdit }: {
 }
 
 // Envia o vídeo direto do aparelho para o canal do Circo no YouTube e devolve o id do vídeo.
+// O campo cresce com o texto: sem barra de rolagem, ele quebra as linhas igual à camada colorida por cima.
+function fitTextarea(el: HTMLTextAreaElement) {
+  el.style.height = "auto"
+  el.style.height = `${el.scrollHeight}px`
+}
+
 async function uploadToYouTube(file: File, onProgress: (pct: number) => void): Promise<string> {
   const res = await fetch("/api/videos/upload-session", {
     method: "POST",
@@ -857,6 +865,11 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
   const insertEmoji = useEmojiInsert(textareaRef, setContent)
   const { users, load: loadUsers } = useMentionUsers()
   const mention = useMentionAutocomplete(textareaRef, content, setContent, users, loadUsers)
+
+  // Ajusta a altura também quando o texto muda por emoji, menção escolhida ou publicação.
+  useEffect(() => {
+    if (textareaRef.current) fitTextarea(textareaRef.current)
+  }, [content, expanded])
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? [])
@@ -955,8 +968,8 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
               onKeyUp={mention.onKeyUp}
               onKeyDown={(e) => { mention.onKeyDown(e) }}
               rows={expanded ? 3 : 1}
-              className="w-full bg-transparent text-sm resize-none focus:outline-none leading-relaxed placeholder:text-[var(--muted)]"
-              style={{ color: "transparent", caretColor: "var(--text)", fontSize: "16px" }}
+              className="block w-full bg-transparent text-sm resize-none overflow-hidden focus:outline-none leading-relaxed placeholder:text-[var(--muted)]"
+              style={{ color: "transparent", caretColor: "var(--text)", fontSize: "16px", padding: "2px 0" }}
             />
             {/* Overlay on top (declared after textarea → naturally higher in stacking order) */}
             <div
@@ -964,7 +977,7 @@ function CreatePost({ currentUserName, currentUserImage, onPost, videoEnabled }:
               className="absolute inset-0 text-sm leading-relaxed pointer-events-none select-none overflow-hidden whitespace-pre-wrap break-words"
               style={{ fontSize: "16px", padding: "2px 0" }}
             >
-              {highlightMentions(content, {}, true)}
+              {highlightMentions(content, {}, true, users.map((u) => u.name ?? ""))}
             </div>
             <MentionDropdown mention={mention} />
           </div>

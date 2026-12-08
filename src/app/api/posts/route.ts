@@ -3,7 +3,8 @@ import { auth } from "@/lib/auth"
 import { isSafeImageList } from "@/lib/security"
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit"
 import { db } from "@/lib/db"
-import { notifyMentions, extractMentionNames } from "@/lib/mentions"
+import { notifyMentions } from "@/lib/mentions"
+import { mentionLookupNames } from "@/lib/mention-text"
 import { findYouTubeId, isYouTubeId, parseYouTubeUrl } from "@/lib/youtube-url"
 import { findInstagramPath, parseInstagramUrl } from "@/lib/instagram-url"
 
@@ -35,8 +36,8 @@ export async function GET(req: NextRequest) {
   })
 
   const allNames = [...new Set(rawPosts.flatMap((p) => [
-    ...extractMentionNames(p.content),
-    ...p.comments.flatMap((c) => extractMentionNames(c.content)),
+    ...mentionLookupNames(p.content),
+    ...p.comments.flatMap((c) => mentionLookupNames(c.content)),
   ]))]
   const mentionedUsers = allNames.length
     ? await db.user.findMany({ where: { name: { in: allNames, mode: "insensitive" } }, select: { id: true, name: true } })
